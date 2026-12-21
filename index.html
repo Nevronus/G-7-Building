@@ -85,7 +85,7 @@ body.orbit .lbl small{display:none}
     <tr><td><b>Services</b></td><td>Switch electrical, water, sewage, dish TV / internet and gas lines on or off in the panel. <kbd>U</kbd> turns them all on or off · <kbd>X</kbd> X-ray shows lines hidden inside walls and under floors.</td></tr>
     <tr><td><b>Measure</b></td><td>In Walk mode, yellow tags give the clear length of each wall of the room you are in, and white tags give door and window sizes and the ceiling height. <kbd>T</kbd> tape measure: click two points (in Walk mode, aim with the crosshair). <kbd>L</kbd> shows or hides all sizes. <kbd>G</kbd> switches between high-quality and fast graphics. <kbd>V</kbd> switches view.</td></tr>
   </table>
-  <div class="note">The layout follows the 3D render (3d.jpg), which includes the pencil changes on the plan: Flat A's common toilet moved next to the child bedroom, new balconies for both child bedrooms, glass partitions to the living rooms and a 5'-0" × 5'-0" lift. The plot is unchanged. Room labels show the sizes written on the plan. Rooms marked "revised" are measured from the model. The walls are traced from a photo, so the wall tags and the tape measure can differ from the plan sizes by a few inches. The 10'-0" floor-to-floor height, the 7'-0" doors and the 3'-0" window sills are assumed, not taken from the plan.</div>
+  <div class="note">The layout follows the 3D render (3d.jpg), which includes the pencil changes on the plan: Flat A's common toilet moved next to the child bedroom, new balconies for both child bedrooms, glass partitions to the living rooms and a 5'-0" × 5'-0" lift. The plot is unchanged. Room labels show the sizes written on the plan. Rooms marked "revised" are measured from the model. The walls are traced from a photo, so the wall tags and the tape measure can differ from the plan sizes by a few inches. Photo-scanned materials and the plant and coffee-table models are from Poly Haven (CC0). The 10'-0" floor-to-floor height, the 7'-0" doors and the 3'-0" window sills are assumed, not taken from the plan.</div>
   <div class="row"><button id="bStartOrbit">Explore exterior</button><button id="bStartWalk" class="on">Start walkthrough</button></div>
 </div></div>
 
@@ -101,6 +101,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // 1 world unit = 1 foot. Origin = NW corner of the building, +x east, +z south (towards the road).
 const FH = 10, SLAB = 0.5, WH = FH - SLAB, WT = 0.5, DOOR_H = 7, SILL = 3, WIN_TOP = 7, ROOF = 8, EYE = 5.4, R = 0.9;
@@ -290,7 +291,7 @@ function wc(x0,z0,x1,z1,tank){
 }
 // Flat A
 bed(2.5,11,8,17.2,'s'); ward(9.7,5,11.2,10);
-sofa(11.8,2,14.6,9.5,'w'); b(15,2.5,19.5,9,0,.04,'rug',.02); b(15.8,4.3,17.6,7.3,0,1.3,'woodDark',.05);
+sofa(11.8,2,14.6,9.5,'w'); b(15,2.5,19.5,9,0,.04,'rug',.02); b(15.8,4.3,17.6,7.3,0,1.3,'ctable',.05);
 b(21.4,3.5,22.2,9,0,1.6,'woodDark',.04); tv(21.8,4.3,21.95,8.2);
 table(13.5,19,18.5,22.5);
 counter(0.25,17.75,2.4,24.25); counter(2.4,17.75,4.9,19.6,false); b(5,17.8,6.75,19.6,0,6,'steel',.08);
@@ -301,7 +302,7 @@ bed(19.6,32.5,25.75,38,'e'); ward(19.5,28.8,25.7,30.4);
 wc(9.8,0.3,11,2.1,'n');
 plant(1,1); plant(4,3.5); plant(1,41.5); plant(6.5,41.5); plant(24,41.6); plant(12.4,13.4);
 // Flat B
-sofa(38.7,2,41.2,9.5,'e'); b(33,2.5,38,9,0,.04,'rug',.02); b(34.4,4.3,36.2,7.3,0,1.3,'woodDark',.05);
+sofa(38.7,2,41.2,9.5,'e'); b(33,2.5,38,9,0,.04,'rug',.02); b(34.4,4.3,36.2,7.3,0,1.3,'ctable',.05);
 b(30.3,3.5,31.1,9,0,1.6,'woodDark',.04); tv(30.65,4.3,30.8,8.2);
 bed(45,11.5,50.5,18.2,'s'); ward(41.8,7,43.4,11.5);
 table(34.5,17.2,39.5,20.6);
@@ -413,6 +414,7 @@ const PAL = {wall:0xf2eee7,band:0xa39c92,ceiling:0xf7f5f1,tile:0xf0e8da,wood:0xc
 const MAT = {};
 for (const k in PAL) MAT[k] = new THREE.MeshStandardMaterial({ color: PAL[k], map: MAPS[k] ? T(MAPS[k]) : null,
   roughness: ROUGH[k] ?? .85, metalness: k === 'steel' ? .7 : k === 'frame' ? .4 : 0 });
+MAT.ctable = MAT.woodDark;
 MAT.lampshade.emissive = new THREE.Color(0xfff2d6); MAT.lampshade.emissiveIntensity = .55;
 MAT.curtain.side = THREE.DoubleSide;
 MAT.glass = new THREE.MeshStandardMaterial({ color: 0xa9cfe2, transparent: true, opacity: 0.28, roughness: 0.03, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide });
@@ -443,7 +445,7 @@ function finish(c) {
   for (const [k, list] of c.buckets) {
     const m = new THREE.Mesh(mergeGeometries(list), MAT[k]);
     m.castShadow = !MAT[k].transparent; m.receiveShadow = true;
-    g.add(m); if (k !== 'glass') pickables.push(m);
+    m.userData.key = k; g.add(m); if (k !== 'glass') pickables.push(m);
     list.forEach(x => x.dispose());
   }
   return g;
@@ -721,7 +723,7 @@ function applyVis() {
   document.body.classList.toggle('orbit', mode === 'orbit');
   levels.forEach((g, i) => g.visible = mode === 'walk' || i <= cut);
   dims.forEach(o => o.visible = labelsOn && mode === 'orbit' && cut === ROOF);
-  const cur = levelNow(); lastLvl = cur;
+  const cur = levelNow(); lastLvl = cur; plantLod(cur);
   // walk + X-ray: only this floor's lines (plus the drains hanging under the floor above), so other floors don't clutter the view
   for (const k in SVC) SVC[k].forEach((g, L) => g.visible = svOn[k] && (mode === 'walk' ? !xray || L === cur || (k === 'sewer' && L === cur + 1) : L <= cut));
   document.querySelectorAll('#floors button').forEach(btn => btn.classList.toggle('on', +btn.dataset.l === levelNow()));
@@ -1003,6 +1005,104 @@ let hq = true, perf = { t: 0, n: 0, done: forceHq };
 function setHq(v, msg) { hq = v; $('bHq').classList.toggle('on', v); toast(msg || (v ? 'High-quality graphics on' : 'Fast graphics on')); }
 $('bHq').onclick = () => setHq(!hq);
 
+// ---------- photo-real materials and models (Poly Haven, CC0), layered over the procedural ones as they arrive ----------
+// If the download fails (offline), the procedural materials and models stay.
+const PH = 'https://dl.polyhaven.org/file/ph-assets/';
+const PBR = { // [diffuse, normal, ao/rough/metal, real size in ft]
+  marble_01: ['marble_01/marble_01_diff_1k.jpg', 'marble_01/marble_01_nor_gl_1k.jpg', 'marble_01/marble_01_arm_1k.jpg', 4.92],
+  laminate_floor_02: ['laminate_floor_02/laminate_floor_02_diff_1k.jpg', 'laminate_floor_02/laminate_floor_02_nor_gl_1k.jpg', 'laminate_floor_02/laminate_floor_02_arm_1k.jpg', 5.58],
+  large_floor_tiles_02: ['large_floor_tiles_02/large_floor_tiles_02_diff_1k.jpg', 'large_floor_tiles_02/large_floor_tiles_02_nor_gl_1k.jpg', 'large_floor_tiles_02/large_floor_tiles_02_arm_1k.jpg', 6.5],
+  brown_floor_tiles: ['brown_floor_tiles/brown_floor_tiles_diff_1k.jpg', 'brown_floor_tiles/brown_floor_tiles_nor_gl_1k.jpg', 'brown_floor_tiles/brown_floor_tiles_arm_1k.jpg', 5.58],
+  painted_plaster_wall: ['painted_plaster_wall/painted_plaster_wall_diff_1k.jpg', 'painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg', 'painted_plaster_wall/painted_plaster_wall_arm_1k.jpg', 6.56],
+  rough_linen: ['rough_linen/rough_linen_diff_1k.jpg', 'rough_linen/rough_linen_nor_gl_1k.jpg', 'rough_linen/rough_linen_arm_1k.jpg', .98],
+  clean_asphalt: ['clean_asphalt/clean_asphalt_diff_1k.jpg', 'clean_asphalt/clean_asphalt_nor_gl_1k.jpg', 'clean_asphalt/clean_asphalt_arm_1k.jpg', 6.9],
+  leafy_grass: ['leafy_grass/leafy_grass_diff_1k.jpg', 'leafy_grass/leafy_grass_nor_gl_1k.jpg', 'leafy_grass/leafy_grass_arm_1k.jpg', 6.56],
+  rectangular_paving: ['rectangular_paving/rectangular_paving_diff_1k.jpg', 'rectangular_paving/rectangular_paving_nor_gl_1k.jpg', 'rectangular_paving/rectangular_paving_arm_1k.jpg', 6.56],
+  concrete_floor: ['concrete_floor/concrete_floor_diff_1k.jpg', 'concrete_floor/concrete_floor_nor_gl_1k.jpg', 'concrete_floor/concrete_floor_arm_1k.jpg', 6.9],
+};
+// material key: [texture set, use its colour photo (fabric keeps its own colour), tint, bump strength]
+const USE = {
+  tile: ['marble_01', 1, 0xffffff, .6], stair: ['marble_01', 1, 0xf4efe6, .6], wood: ['laminate_floor_02', 1, 0xffffff, .7],
+  wet: ['brown_floor_tiles', 1, 0xe8e2da, .7], bal: ['brown_floor_tiles', 1, 0xffffff, .7], wtile: ['marble_01', 1, 0xf2f6f8, .5],
+  wall: ['painted_plaster_wall', 0, 0, .25], ceiling: ['painted_plaster_wall', 0, 0, .15], column: ['painted_plaster_wall', 0, 0, .3],
+  bwall: ['painted_plaster_wall', 0, 0, .5], band: ['concrete_floor', 1, 0xcfc8bd, .6], roof: ['concrete_floor', 1, 0xd8d2c8, .7],
+  paving: ['rectangular_paving', 1, 0xffffff, .8], road: ['clean_asphalt', 1, 0xffffff, .8], grass: ['leafy_grass', 0, 0, .8],
+  woodDark: ['laminate_floor_02', 1, 0x9a6a48, .5], door: ['laminate_floor_02', 1, 0xc49a74, .5], chair: ['laminate_floor_02', 1, 0x9a6a48, .5],
+  sofa: ['rough_linen', 0, 0, 1], linen: ['rough_linen', 0, 0, .8], throw: ['rough_linen', 0, 0, 1], rug: ['rough_linen', 0, 0, 1], curtain: ['rough_linen', 0, 0, .8],
+};
+const texLoader = new THREE.TextureLoader(), maxAniso = renderer.capabilities.getMaxAnisotropy();
+const loadT = (url, srgb, ft) => texLoader.loadAsync(PH + 'Textures/jpg/1k/' + url).then(t => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / ft, 1 / ft); t.anisotropy = maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
+const SETS = {};
+const getSet = n => SETS[n] ??= Promise.all([loadT(PBR[n][0], true, PBR[n][3]), loadT(PBR[n][1], false, PBR[n][3]), loadT(PBR[n][2], false, PBR[n][3])]);
+for (const [k, [n, useDiff, tint, ns]] of Object.entries(USE)) getSet(n).then(([d, nrm, arm]) => {
+  const m = MAT[k]; if (useDiff) { m.map = d; m.color.set(tint); }
+  m.normalMap = nrm; m.normalScale.set(ns, ns); if (useDiff) { m.roughnessMap = arm; m.roughness = 1; } m.needsUpdate = true;
+}).catch(e => console.warn('texture set', n, e.message));
+
+// models: one InstancedMesh per part per floor, so floor visibility and cutaways keep working
+// Poly Haven keeps a model's textures in Models/jpg/1k/<name>/, not beside the .gltf
+const phManager = new THREE.LoadingManager();
+phManager.setURLModifier(u => u.replace(/Models\/gltf\/1k\/([^/]+)\/textures\//, 'Models/jpg/1k/$1/'));
+const gltfLoader = new GLTFLoader(phManager), YAX = V(0, 1, 0);
+const loadModel = n => gltfLoader.loadAsync(`${PH}Models/gltf/1k/${n}/${n}_1k.gltf`);
+// model → [geometry, material] parts in feet, centred on x/z with its base at y = 0; fit by height (h) or by length (len)
+function bake(gltf, fit) {
+  const root = gltf.scene; root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(V(0, 0, 0));
+  const s = fit.h ? fit.h / size.y : fit.len / Math.max(size.x, size.z), parts = [];
+  root.traverse(o => { if (!o.isMesh) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    g.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2); g.scale(s, s, s); parts.push([g, o.material]); });
+  return { parts, longX: size.x > size.z };
+}
+function instance(parts, spots, L, out) { // spots: [x, z, yaw, y, scale]
+  for (const [g, m] of parts) {
+    const im = new THREE.InstancedMesh(g, m, spots.length);
+    spots.forEach(([x, z, ry = 0, y = 0, sc = 1], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(V(x, L * FH + y, z), new THREE.Quaternion().setFromAxisAngle(YAX, ry), V(sc, sc, sc))));
+    im.castShadow = im.receiveShadow = true; levels[L].add(im); out.push(im);
+  }
+}
+const hideKey = key => levels.forEach(g => g.children.forEach(m => { if (m.userData.key === key) m.visible = false; }));
+// detailed plants only on the floor in view; other floors keep the light procedural ones (pot / plant / leaf)
+const PLANT_LOD = []; let plantsReady = false;
+loadModel('potted_plant_02').then(g => {
+  const { parts } = bake(g, { h: 3.6 });
+  for (let L = 1; L < ROOF; L++) instance(parts, PLANTS.map(([x, z], i) => [x, z, i * 2.1, 0, .9 + (i * 37 % 10) / 40]), L, PLANT_LOD[L] = []);
+  plantsReady = true; applyVis();
+}).catch(e => console.warn('plant model', e.message));
+loadModel('modern_coffee_table_01').then(g => {
+  const { parts, longX } = bake(g, { len: 3.1 }), out = [];
+  for (let L = 1; L < ROOF; L++) instance(parts, [[16.7, 5.8, longX ? Math.PI / 2 : 0], [35.3, 5.8, longX ? Math.PI / 2 : 0]], L, out);
+  hideKey('ctable');
+}).catch(e => console.warn('coffee table model', e.message));
+loadModel('potted_plant_04').then(g => {
+  const { parts } = bake(g, { h: 1.1 }), out = [];
+  for (let L = 1; L < ROOF; L++) instance(parts, [[16, 20.75, 0, 2.5], [37, 18.9, 1, 2.5]], L, out);
+}).catch(e => console.warn('table plant model', e.message));
+function plantLod(cur) {
+  for (let L = 1; L < ROOF; L++) {
+    const detail = plantsReady && (mode === 'walk' ? L === cur : L === cut);
+    (PLANT_LOD[L] || []).forEach(m => m.visible = detail);
+    levels[L].children.forEach(m => { if (['pot', 'plant', 'leaf'].includes(m.userData.key)) m.visible = !detail; });
+  }
+}
+
+// warm room lights: the ceiling fittings in sight of you (walk mode) really light the room, fading in and out
+const LAMPS = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xffd9a8, 0, 17, 2); l.userData = { t: 0, key: '' }; scene.add(l); return l; });
+const FIXTURES = ROOMS.filter(r => r[0] !== 'Lift').map(r => [r[8] ?? (r[1] + r[3]) / 2, r[9] ?? (r[2] + r[4]) / 2]);
+const LAMP_I = 26;
+function updateLamps() {
+  const L = Math.round(P.y / FH), on = mode === 'walk' && L > 0 && L < ROOF;
+  const want = on ? FIXTURES.map(([x, z]) => ({ x, z, d: Math.hypot(x - P.x, z - P.z), key: `${L}:${x}:${z}` }))
+    .filter(f => f.d < 22 && inSight(f.x, f.z)).sort((a, b) => a.d - b.d).slice(0, LAMPS.length) : [];
+  for (const l of LAMPS) l.userData.t = want.some(w => w.key === l.userData.key) ? LAMP_I : 0;
+  for (const w of want) if (!LAMPS.some(l => l.userData.key === w.key)) {
+    const free = LAMPS.find(l => l.userData.t === 0 && l.intensity < 1);
+    if (free) { free.userData.key = w.key; free.userData.t = LAMP_I; free.position.set(w.x, L * FH + WH - .8, w.z); }
+  }
+}
+
 // ---------- HUD ----------
 function inPoly(x, z, pts) {
   let inside = false;
@@ -1141,7 +1241,8 @@ renderer.setAnimationLoop(() => {
     controls.update();
   }
   updateLabels(); updateRoomDims();
-  if ((hudT -= dt) <= 0) { hud(); hudT = .12; }
+  if ((hudT -= dt) <= 0) { hud(); updateLamps(); hudT = .12; }
+  for (const l of LAMPS) l.intensity += (l.userData.t - l.intensity) * Math.min(1, dt * 5);
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.display = 'none';
   if (hq) composer.render(dt); else renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
