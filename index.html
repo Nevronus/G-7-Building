@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>G+7 Residential Building — 3D Walkthrough</title>
-<meta name="claude:search" content="Interactive 3D walkthrough of an eight-storey apartment building with two flats per floor. Orbit the exterior, cut the building open floor by floor, or walk inside in first person, climbing the stairs or taking the lift. Room labels show plan sizes, and a tape-measure tool measures any distance in feet-inches and metres. An architectural visualization in a game-like style.">
+<meta name="claude:search" content="Interactive 3D walkthrough of an eight-storey apartment building with two flats per floor. Orbit the exterior, cut the building open floor by floor, or walk inside in first person, climbing the stairs or taking the lift. Room labels show plan sizes, and a tape-measure tool measures any distance in feet-inches and metres. Electrical, water, sewage, dish TV / internet and gas lines can each be switched on or off, with an X-ray view through walls. An architectural visualization in a game-like style.">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#cfe0ee;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -21,6 +21,13 @@ button{flex:1;font:inherit;color:#e9eef3;background:#2a3440;border:1px solid #3a
 button:hover{background:#344150}
 button.on{background:#d9a441;border-color:#d9a441;color:#14181d;font-weight:650}
 button:focus-visible{outline:2px solid #ffd479;outline-offset:1px}
+#panel{max-height:calc(100vh - 28px);overflow:auto;z-index:5}
+#hud,#toast{z-index:5}
+#svc{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#svc button{font-size:11px;padding:5px 3px}
+#svc i,#svcKey i,.lbl i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;border:1px solid rgba(255,255,255,.5)}
+#svcKey{font-size:11px;color:#c3ced8;line-height:1.35;display:none}
+#svcKey div{margin-top:5px}
 #floors{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 #cross{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;display:none}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
@@ -60,6 +67,10 @@ body.orbit .lbl small{display:none}
   <button id="bMeasure">Tape measure (T)</button>
   <button id="bClear">Clear tape lines</button>
   <button id="bHelp">Help (H)</button>
+  <h2>Services</h2>
+  <div id="svc"></div>
+  <button id="bXray">X-ray: see inside walls (X)</button>
+  <div id="svcKey"></div>
 </div>
 <div id="cross"></div>
 <div id="toast"></div>
@@ -68,6 +79,7 @@ body.orbit .lbl small{display:none}
   <table>
     <tr><td><b>Orbit</b></td><td>Drag to rotate · right-drag to pan · scroll to zoom. Pick a floor to cut the building open at that floor, with room sizes shown.</td></tr>
     <tr><td><b>Walk</b></td><td>Click the view to look around with the mouse · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows to move · <kbd>Shift</kbd> to run · walk up the stairs, or press <kbd>0</kbd>–<kbd>7</kbd> / <kbd>R</kbd> to take the lift · <kbd>Esc</kbd> frees the mouse.</td></tr>
+    <tr><td><b>Services</b></td><td>Switch electrical, water, sewage, dish TV / internet and gas lines on or off in the panel. <kbd>U</kbd> turns them all on or off · <kbd>X</kbd> X-ray shows lines hidden inside walls and under floors.</td></tr>
     <tr><td><b>Measure</b></td><td><kbd>T</kbd> tape measure: click two points (in Walk mode, aim with the crosshair). <kbd>L</kbd> shows or hides room sizes. <kbd>V</kbd> switches view.</td></tr>
   </table>
   <div class="note">The room sizes on the labels are the figures written on the plan. The 3D walls are traced from the photo of the drawing, so the tape measure may differ from them by a few inches. The 10'-0" floor-to-floor height, the 7'-0" doors and the 3'-0" window sills are assumed, not taken from the plan.</div>
@@ -199,10 +211,12 @@ function table(x0,z0,x1,z1){
     b(cx-.65,z0-1.3,cx+.65,z0-.1,0,1.55,'chair'); b(cx-.65,z0-1.3,cx+.65,z0-1.1,1.55,3,'chair');
     b(cx-.65,z1+.1,cx+.65,z1+1.3,0,1.55,'chair'); b(cx-.65,z1+1.1,cx+.65,z1+1.3,1.55,3,'chair'); }
 }
-const counter = (x0,z0,x1,z1) => { b(x0,z0,x1,z1,0,2.85,'counter'); b(x0,z0,x1,z1,2.85,3,'stone'); };
+const counter = (x0,z0,x1,z1) => { KITS.push([x0,z0,x1,z1]); b(x0,z0,x1,z1,0,2.85,'counter'); b(x0,z0,x1,z1,2.85,3,'stone');
+  const cx = (x0+x1)/2, cz = (z0+z1)/2; b(cx-.7,cz-2.6,cx+.7,cz-1,2.99,3.03,'steel'); b(cx-.6,cz+.7,cx+.6,cz+2.3,3,3.06,'black'); }; // sink, hob
 const ward = (x0,z0,x1,z1) => b(x0,z0,x1,z1,0,7,'woodDark');
 const plant = (x,z) => { b(x-.45,z-.45,x+.45,z+.45,0,1.1,'pot'); b(x-.75,z-.75,x+.75,z+.75,1.1,3.2,'plant'); };
-function wc(x0,z0,x1,z1,tank){ b(x0,z0,x1,z1,0,1.4,'white'); b(...side(x0,z0,x1,z1,tank,.6),1.4,3.1,'white'); }
+const WCS = [], KITS = [];
+function wc(x0,z0,x1,z1,tank){ WCS.push([x0,z0,x1,z1,tank]); b(x0,z0,x1,z1,0,1.4,'white'); b(...side(x0,z0,x1,z1,tank,.6),1.4,3.1,'white'); }
 // Flat A
 bed(2.5,11,8,17.2,'s'); ward(9.7,5,11.2,10);
 sofa(11.8,2,14.6,9.5,'w'); b(15,2.5,19.5,9,0,.04,'rug'); b(15.8,4.3,17.6,7.3,0,1.3,'woodDark');
@@ -213,6 +227,7 @@ wc(0.3,26.9,2.1,28.1,'w'); b(0.3,24.8,1.6,26.2,2.5,2.9,'white');
 bed(6.2,32,12.75,37.5,'e'); ward(1,29.3,7,31);
 bed(19.5,32.5,25.75,38,'e'); ward(13.3,33,14.9,38.5);
 wc(22,28.7,23.75,29.9,'e');
+wc(9.8,0.3,11,2.1,'n');
 plant(1,1); plant(4,3.5); plant(1,41.5); plant(6.5,41.5);
 // Flat B
 sofa(38.7,2,41.2,9.5,'e'); b(33,2.5,38,9,0,.04,'rug'); b(34.4,4.3,36.2,7.3,0,1.3,'woodDark');
@@ -223,6 +238,7 @@ counter(53,18.75,55.25,25.25); b(48,18.8,49.8,20.6,0,6,'steel');
 bed(26.25,28.5,32.75,34,'w'); ward(35.8,28,37.25,32.5);
 wc(37.75,29.6,39.5,30.8,'w'); wc(41,37.2,42.75,38.4,'e');
 bed(43.25,29,49.75,34.5,'w'); ward(50,25.8,54.5,27.4);
+wc(42,0.3,43.2,2.1,'n');
 plant(53,1); plant(49.5,1); plant(27.5,38); plant(32.5,38);
 
 // ---------- renderer / scene ----------
@@ -469,6 +485,9 @@ function applyVis() {
   document.body.classList.toggle('orbit', mode === 'orbit');
   levels.forEach((g, i) => g.visible = mode === 'walk' || i <= cut);
   dims.forEach(o => o.visible = labelsOn && mode === 'orbit' && cut === ROOF);
+  const cur = levelNow(); lastLvl = cur;
+  // walk + X-ray: only this floor's lines (plus the drains hanging under the floor above), so other floors don't clutter the view
+  for (const k in SVC) SVC[k].forEach((g, L) => g.visible = svOn[k] && (mode === 'walk' ? !xray || L === cur || (k === 'sewer' && L === cur + 1) : L <= cut));
   document.querySelectorAll('#floors button').forEach(btn => btn.classList.toggle('on', +btn.dataset.l === levelNow()));
 }
 function updateLabels() {
@@ -477,6 +496,7 @@ function updateLabels() {
     let v = labelsOn && i === cur && (mode === 'walk' || cur < ROOF || i === ROOF);
     if (v && mode === 'walk') v = Math.hypot(o.position.x - P.x, o.position.z - P.z) < 24;
     if (v && mode === 'orbit' && cut === ROOF) v = false;
+    if (v && o.userData.sys) v = svOn[o.userData.sys];
     o.visible = v;
   }));
 }
@@ -514,6 +534,188 @@ function gotoFloor(L) {
 });
 let toastT = 0;
 function toast(msg, secs = 3) { $('toast').textContent = msg; $('toast').style.display = 'block'; toastT = secs; }
+
+// ---------- building services (MEP) ----------
+// The drawings show no services, so this is an assumed, typical layout: risers in the stair core,
+// a distribution board + Wi-Fi router per flat, wet rooms drained to 4" soil stacks, pump → roof tank → down-take.
+const SVDEF = {
+  elec:  { name: 'Electrical', short: 'Electric', color: 0xe4572e, spec: `Street pole → main meter panel → cable riser in the lobby → DB in each flat → ¾" conduits to every light and socket` },
+  water: { name: 'Water supply', short: 'Water', color: 0x2f8fdc, spec: `City main → underground reservoir → pump → roof tank → 1½" down-take → ¾" lines to WCs and sinks` },
+  sewer: { name: 'Sewage', short: 'Sewage', color: 0x8a6a3c, spec: `WCs, sinks and floor traps → 3" branches under the slab at 1:40 fall → 4" soil stacks → septic tank → city sewer` },
+  data:  { name: 'Dish TV / Internet', short: 'TV / Net', color: 0xa259d9, spec: `Roof dish + ISP fibre from the pole → riser in the lobby → Wi-Fi router per flat → TV / data outlets in living and bedrooms` },
+  gas:   { name: 'Gas', short: 'Gas', color: 0xf1c40f, spec: `Street main → meters → ¾" risers on the outside walls → ½" line to each kitchen hob` },
+};
+const SVMATS = [];
+for (const k in SVDEF) SVMATS.push(MAT['sv_' + k] = new THREE.MeshStandardMaterial({ color: SVDEF[k].color, roughness: .45, metalness: .1 }));
+SVMATS.push(MAT.svLight = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0xffeeb0, emissiveIntensity: .8 }));
+const hex = k => '#' + SVDEF[k].color.toString(16).padStart(6, '0');
+const UPV = V(0, 1, 0);
+// pipe along a polyline; points are [x, y above this level's floor, z]
+function pipe(c, k, r, pts) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = V(pts[i-1][0], c.yb + pts[i-1][1], pts[i-1][2]), e = V(pts[i][0], c.yb + pts[i][1], pts[i][2]);
+    const d = e.clone().sub(a), len = d.length(); if (len < 1e-3) continue;
+    const g = new THREE.CylinderGeometry(r, r, len, 8, 1, true);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UPV, d.divideScalar(len)));
+    g.translate((a.x + e.x) / 2, (a.y + e.y) / 2, (a.z + e.z) / 2); c.add('sv_' + k, g);
+    if (i < pts.length - 1) { const s = new THREE.SphereGeometry(r, 8, 6); s.translate(e.x, e.y, e.z); c.add('sv_' + k, s); }
+  }
+}
+// ceiling run: along x, then z, then optionally straight down to an outlet
+const run = (c, k, r, y, [fx, fz], [tx, tz], down) => pipe(c, k, r, [[fx, y, fz], [tx, y, fz], [tx, y, tz], ...(down != null ? [[tx, down, tz]] : [])]);
+const light = (c, x, z) => { const g = new THREE.CylinderGeometry(.35, .35, .08, 16); g.translate(x, c.yb + WH - .04, z); c.add('svLight', g); };
+const outlet = (c, k, [x, z], y) => c.box(x - .15, z - .15, x + .15, z + .15, y - .45, y, 'sv_' + k);
+// 'door' if (x,z) is in a door/opening of a typical-floor wall, 'wall' if on solid wall, else null
+function wallAt(x, z) {
+  let res = null;
+  for (const [ax, az, bx, bz, ops = []] of WALLS) {
+    const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+    const t = (x - ax) * ux + (z - az) * uz, d = Math.abs((x - ax) * uz - (z - az) * ux);
+    if (d > .6 || t < -.3 || t > l + .3) continue;
+    if (ops.some(([o, w, ty]) => 'dgo'.includes(ty) && t > o - .5 && t < o + w + .5)) return 'door';
+    res = 'wall';
+  }
+  return res;
+}
+// a point just off a solid wall of the room (mid-wall, shifted along it), for sockets and outlets
+const spot = ([, x0, z0, x1, z1], sh) => [[x0 + .3, (z0 + z1) / 2 + sh], [x1 - .3, (z0 + z1) / 2 + sh], [(x0 + x1) / 2 + sh, z0 + .3], [(x0 + x1) / 2 + sh, z1 - .3]]
+  .find(([x, z]) => wallAt(x, z) === 'wall');
+
+const SY = { elec: 9.3, data: 9.12, water: 8.95 };                    // ceiling-void heights so the runs don't clash
+const STACKS = [[-0.35, 25.5], [8.25, -0.35], [23.65, 25.85], [45, -0.35], [55.85, 20], [40.25, 39.35]];
+const GAS = [[-0.35, 22.5, 0.7], [55.85, 23.5, 54.8]];               // riser x, z, x at the hob
+const FLAT = {
+  A: { db: [22.12, 20.1], dbBox: [22, 19.5, 22.25, 20.7], hub: [22.1, 21.9], rt: [21.95, 21.5, 22.25, 22.3], valve: [21.9, 14.45], tv: [22.1, 6.25],
+       elec: [[29.2, 14.3], [29, 14.3], [29, 18.2], [22.12, 18.2], [22.12, 20.1]], data: [[29.45, 14.65], [28.7, 14.65], [28.7, 17.9], [21.7, 17.9], [21.7, 21.9], [22.1, 21.9]],
+       water: [[23, 14.45], [21.9, 14.45]] },
+  B: { db: [30.38, 20.1], dbBox: [30.25, 19.5, 30.5, 20.7], hub: [30.4, 21.9], rt: [30.25, 21.5, 30.55, 22.3], valve: [30.5, 15.25], tv: [30.4, 6.25],
+       elec: [[29.7, 14.3], [30.38, 14.3], [30.38, 20.1]], data: [[29.45, 14.65], [30.8, 14.65], [30.8, 21.9], [30.4, 21.9]],
+       water: [[23, 14.45], [23.5, 14.45], [23.5, 15.25], [30.5, 15.25]] },
+};
+const at = (pts, y) => pts.map(([x, z]) => [x, y, z]);
+const FIXT = [];                                                       // d = drain point, dy = drain top, w = water point on the wall, wy = its height
+for (const [x0, z0, x1, z1, t] of WCS) { const xc = (x0 + x1) / 2, zc = (z0 + z1) / 2;
+  FIXT.push({ d: [xc, zc], dy: .3, w: { w: [x0 + .12, zc], e: [x1 - .12, zc], n: [xc, z0 + .12], s: [xc, z1 - .12] }[t], wy: 3.2 }); }
+for (const [x0, z0, x1, z1] of KITS) { const xc = (x0 + x1) / 2, sz = (z0 + z1) / 2 - 1.8;
+  FIXT.push({ d: [xc, sz], dy: 2.85, w: [x0 < 27 ? x0 + .15 : x1 - .15, sz], wy: 3.5 }); }
+for (const r of ROOMS) if (/Toilet/.test(r[0])) FIXT.push({ d: [(r[1] + r[3]) / 2, (r[2] + r[4]) / 2], dy: .02 });
+const nearest = ([x, z]) => STACKS.reduce((m, s) => Math.abs(s[0] - x) + Math.abs(s[1] - z) < Math.abs(m[0] - x) + Math.abs(m[1] - z) ? s : m);
+console.assert(FIXT.length === 14, 'fixtures');
+
+const SC = {}; for (const k in SVDEF) SC[k] = Array.from({ length: ROOF + 1 }, (_, L) => ctx(L));
+function svLab(k, L, name, x, y, z, note) {
+  const o = label(`<b><i style="background:${hex(k)}"></i>${name}</b>${note ? `<small>${note}</small>` : ''}`, 'lbl', x, L * FH + y, z, labels[L]);
+  o.userData.sys = k;
+}
+let sockets = 0;
+for (let L = 0; L <= ROOF; L++) {
+  const E = SC.elec[L], W = SC.water[L], S = SC.sewer[L], D = SC.data[L], G = SC.gas[L];
+  // vertical risers, one storey per level so cutaways show them up to the cut
+  if (L < ROOF) {
+    E.box(29.2, 14.2, 29.7, 14.4, L ? 0 : 9, FH, 'sv_elec');
+    pipe(D, 'data', .045, [[29.45, L ? 0 : SY.data, 14.65], [29.45, FH, 14.65]]);
+    pipe(W, 'water', .09, [[23, L ? 0 : .8, 14.85], [23, FH, 14.85]]);                         // rising main to the roof tank
+    if (L) pipe(W, 'water', .09, [[23, L === 1 ? SY.water : 0, 14.45], [23, FH, 14.45]]);     // down-take from the tank
+    for (const [x, z] of GAS) pipe(G, 'gas', .06, [[x, L ? 0 : -1, z], [x, L === ROOF - 1 ? 2.5 : FH, z]]);
+  }
+  for (const [x, z] of STACKS) pipe(S, 'sewer', .17, [[x, L ? -2 : -1.5, z], [x, L === ROOF ? 4.5 : FH - 2, z]]);
+
+  if (L === 0) {
+    pipe(E, 'elec', .08, [[36.5, 3, 45.6], [36.5, -1, 45.6], [36.5, -1, 26], [26.25, -1, 26], [26.25, 2.5, 26]]);
+    E.box(24, 25.75, 28.5, 26.15, 2.5, 7, 'sv_elec');
+    pipe(E, 'elec', .08, [[28, 7, 25.95], [28, SY.elec, 25.95], [30.38, SY.elec, 25.95], [30.38, SY.elec, 14.3], [29.7, SY.elec, 14.3]]);
+    svLab('elec', 0, 'Main meter panel', 26.25, 8, 26.4, 'Underground supply cable from the street pole');
+    svLab('elec', 0, 'Electric riser', 29.45, 6, 14.3, 'Up to every floor');
+    pipe(D, 'data', .05, [[35.5, 3, 45.6], [35.5, -.7, 45.6], [35.5, -.7, 26.6], [30.8, -.7, 26.6], [30.8, SY.data, 26.6], [30.8, SY.data, 14.65], [29.45, SY.data, 14.65]]);
+    svLab('data', 0, 'ISP fibre & cable TV entry', 33, 4, 45.6, 'From the street pole');
+    W.box(12, 2, 20, 9, -6, -.5, 'sv_water'); W.box(15, 4.5, 17, 6.5, .01, .06, 'stone');
+    pipe(W, 'water', .25, [[-100, -2, 49], [160, -2, 49]]);
+    pipe(W, 'water', .07, [[16, -2, 49], [16, -1, 48.5], [16, -1, 9]]);
+    pipe(W, 'water', .09, [[18.5, -1, 8.5], [18.5, -1, 14.4], [18.5, .8, 14.4], [19.5, .8, 14.4]]);
+    W.box(19.5, 13.6, 21.5, 15.2, 0, 1.6, 'steel');
+    pipe(W, 'water', .09, [[21.5, .8, 14.4], [21.5, .8, 14.85], [23, .8, 14.85]]);
+    svLab('water', 0, 'Underground reservoir', 16, 1.2, 5.5, `8'-0" × 7'-0" × 5'-6" deep (assumed)`);
+    svLab('water', 0, 'Water pump', 20.5, 2.6, 14.4, 'Lifts water to the roof tank');
+    svLab('water', 0, 'City water main', 8, .8, 49);
+    S.box(44, 8, 54, 16, -6, -.7, 'sv_sewer'); S.box(48, 11, 50, 13, .01, .06, 'stone');
+    for (const [x, z] of STACKS) { pipe(S, 'sewer', .17, [[x, -1.5, z], [x, -1.6, 12], [x > 49 ? 54 : 44, -1.8, 12]]); S.box(x - .8, z - .8, x + .8, z + .8, .01, .06, 'stone'); }
+    pipe(S, 'sewer', .17, [[49, -2, 16], [49, -2, 47.5]]); pipe(S, 'sewer', .3, [[-100, -2.5, 47.5], [160, -2.5, 47.5]]);
+    svLab('sewer', 0, 'Septic tank', 49, 1.2, 12, `10'-0" × 8'-0" × 5'-6" deep (assumed)`);
+    svLab('sewer', 0, 'City sewer', 30, .8, 47.5);
+    pipe(G, 'gas', .15, [[-100, -1.5, 51], [160, -1.5, 51]]);
+    pipe(G, 'gas', .06, [[-1.2, -1.5, 51], [-1.2, -1, 50.5], [-1.2, -1, 22.5], [-0.35, -1, 22.5]]);
+    pipe(G, 'gas', .06, [[57.5, -1.5, 51], [57.5, -1, 50.5], [57.5, -1, 23.5], [55.85, -1, 23.5]]);
+    for (const [x, z] of GAS) { G.box(x - .35, z - .5, x + .35, z + .5, 2.5, 3.7, 'sv_gas'); svLab('gas', 0, 'Gas meters', x, 4.6, z, 'Riser up the outside wall to every kitchen'); }
+  } else if (L < ROOF) {
+    run(E, 'elec', .05, SY.elec, [29, 16.2], [26.25, 16.2]); light(E, 26.25, 16.2);
+    for (const f of ['A', 'B']) {
+      const fl = FLAT[f];
+      pipe(E, 'elec', .06, [...at(fl.elec, SY.elec), [fl.db[0], 6.2, fl.db[1]]]); E.box(...fl.dbBox, 4.5, 6.2, 'sv_elec');
+      pipe(D, 'data', .045, [...at(fl.data, SY.data), [fl.hub[0], 5.6, fl.hub[1]]]); D.box(...fl.rt, 5, 5.6, 'sv_data');
+      pipe(W, 'water', .07, at(fl.water, SY.water)); W.box(fl.valve[0] - .2, fl.valve[1] - .2, fl.valve[0] + .2, fl.valve[1] + .2, SY.water - .2, SY.water + .2, 'sv_water');
+      for (const r of ROOMS) if (r[7] === f) {
+        const c0 = [r[8] ?? (r[1] + r[3]) / 2, r[9] ?? (r[2] + r[4]) / 2];
+        run(E, 'elec', .04, SY.elec, fl.db, c0); light(E, ...c0);
+        const s = spot(r, 0); if (s) { run(E, 'elec', .04, SY.elec, c0, s, 1.3); outlet(E, 'elec', s, 1.3); sockets++; }
+        if (/Bed|Living/.test(r[0])) {
+          const tv = r[0] === 'Living Room', t = tv ? fl.tv : spot(r, 1.5), y = tv ? 2.2 : 1.3;
+          if (t) { run(D, 'data', .035, SY.data, fl.hub, t, y); outlet(D, 'data', t, y); }
+        }
+      }
+      svLab('elec', L, `Distribution board · ${L}${f}`, fl.db[0], 7, fl.db[1]);
+      svLab('data', L, `Wi-Fi router · ${L}${f}`, fl.hub[0], 4.3, fl.hub[1]);
+    }
+    for (const fx of FIXT) {
+      if (fx.w) run(W, 'water', .045, SY.water, FLAT[fx.d[0] < 26 ? 'A' : 'B'].valve, fx.w, fx.wy);
+      const [sx, sz] = nearest(fx.d), [dx, dz] = fx.d, y1 = -1.25 - Math.abs(sx - dx) / 40, y2 = y1 - Math.abs(sz - dz) / 40;
+      pipe(S, 'sewer', fx.w ? .13 : .1, [[dx, fx.dy, dz], [dx, -1.25, dz], [sx, y1, dz], [sx, y2, sz]]);
+      if (!fx.w) S.box(dx - .3, dz - .3, dx + .3, dz + .3, .01, .04, 'steel');
+    }
+    for (const [x, z, hx] of GAS) pipe(G, 'gas', .045, [[x, 2.5, z], [hx, 2.5, z], [hx, 3.05, z]]);
+    svLab('elec', L, 'Electric riser', 29.45, 7.6, 14.3);
+    svLab('data', L, 'TV / internet riser', 29.45, 3.6, 14.65);
+    svLab('water', L, 'Water down-take', 23, 5.5, 14.45, 'From the roof tank');
+  } else {
+    E.box(29.2, 14.2, 29.7, 14.4, 0, SY.elec, 'sv_elec');
+    run(E, 'elec', .05, SY.elec, [29, 14.3], [26.25, 22]); light(E, 26.25, 22); light(E, 26.25, 16.2);
+    svLab('elec', L, 'Lift machine supply', 26.25, 7, 22);
+    pipe(W, 'water', .09, [[23, 0, 14.85], [23, 15.8, 14.85], [24.2, 15.8, 14.85], [24.2, 15.8, 10.5], [24.2, 15, 10.5]]);
+    pipe(W, 'water', .09, [[23.5, 10.4, 10], [23, 10.4, 10], [23, 10.4, 14.45], [23, 0, 14.45]]);
+    svLab('water', L, 'Tank inlet & down-take', 23, 12.5, 13.5, 'Rising main in, supply to the flats out');
+    pipe(D, 'data', .045, [[29.45, 0, 14.65], [29.45, SY.data, 14.65], [30.8, SY.data, 14.65], [30.8, .3, 14.65], [38, .3, 14.65], [38, .3, 8.4], [38, 1, 8.4]]);
+    D.box(37.85, 8.25, 38.15, 8.55, 0, 4.2, 'steel');
+    const dish = new THREE.CylinderGeometry(1.5, 1.5, .1, 24); dish.rotateX(1); dish.translate(38, D.yb + 4.6, 8.9); D.add('white', dish);
+    svLab('data', L, 'Satellite dish', 38, 7.2, 8.4, 'Coax down the riser to every flat');
+    for (const [x, z] of STACKS) S.box(x - .25, z - .25, x + .25, z + .25, 4.5, 4.75, 'sv_sewer');
+    svLab('sewer', L, 'Soil-stack vents', -0.35, 6, 25.5, `4" stacks, open above the roof`);
+  }
+}
+console.assert(sockets >= 30, 'sockets', sockets);
+const SVC = {};
+for (const k in SVDEF) SVC[k] = SC[k].map(c => { const g = finish(c); g.traverse(o => o.renderOrder = 3); scene.add(g); return g; });
+{ const c = ctx(0); c.box(35.6, 45.2, 36.4, 46, 0, 26, 'column'); c.box(33, 45.45, 39, 45.75, 24, 24.4, 'column'); scene.add(finish(c)); } // street pole
+
+const svOn = {}; let xray = false, lastLvl = -1, xrayTip = false;
+for (const k in SVDEF) {
+  svOn[k] = false;
+  const btn = document.createElement('button'); btn.dataset.k = k; btn.title = `${SVDEF[k].name}: ${SVDEF[k].spec}`;
+  btn.innerHTML = `<i style="background:${hex(k)}"></i>${SVDEF[k].short}`; btn.onclick = () => setSvc(k, !svOn[k]); $('svc').appendChild(btn);
+}
+{ const btn = document.createElement('button'); btn.id = 'bSvcAll'; btn.textContent = 'All (U)'; btn.onclick = () => setAllSvc(); $('svc').appendChild(btn); }
+function svcUi() {
+  const on = Object.keys(SVDEF).filter(k => svOn[k]);
+  document.querySelectorAll('#svc [data-k]').forEach(b2 => b2.classList.toggle('on', svOn[b2.dataset.k]));
+  $('bSvcAll').classList.toggle('on', on.length === Object.keys(SVDEF).length);
+  $('svcKey').style.display = on.length ? 'block' : 'none';
+  $('svcKey').innerHTML = on.map(k => `<div><i style="background:${hex(k)}"></i><b>${SVDEF[k].name}</b><br>${SVDEF[k].spec}</div>`).join('') +
+    '<div><i>&#8203;</i>Assumed layout: the drawings show no services.</div>';
+  if (on.length && !xray && !xrayTip) { xrayTip = true; toast('Tip: press X for X-ray to see the lines inside walls and under floors', 4); }
+  applyVis();
+}
+function setSvc(k, v) { svOn[k] = v; svcUi(); }
+function setAllSvc() { const v = !Object.values(svOn).every(Boolean); for (const k in svOn) svOn[k] = v; svcUi(); }
+function setXray(v) { xray = v; if (v) { xrayTip = true; toastT = .01; } SVMATS.forEach(m => m.depthTest = !v); $('bXray').classList.toggle('on', v); applyVis(); }
+$('bXray').onclick = () => setXray(!xray);
 
 // ---------- HUD ----------
 function inPoly(x, z, pts) {
@@ -618,6 +820,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') setMeasure(!measOn);
   else if (e.code === 'KeyL') { labelsOn = !labelsOn; $('bLabels').classList.toggle('on', labelsOn); applyVis(); }
   else if (e.code === 'KeyH') setHelp(true);
+  else if (e.code === 'KeyU') setAllSvc();
+  else if (e.code === 'KeyX') setXray(!xray);
   else if (e.code === 'KeyV') setMode(mode === 'walk' ? 'orbit' : 'walk');
   else if (e.code === 'Escape') cancelMeasure();
   else if (/^Digit[0-7]$/.test(e.code)) gotoFloor(+e.code.slice(5));
@@ -643,7 +847,7 @@ const clock = new THREE.Clock(); let hudT = 0;
 applyVis();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);
-  if (mode === 'walk') { walk(dt); if (measOn && mA) updatePv(pick(new THREE.Vector2(0, 0))); }
+  if (mode === 'walk') { walk(dt); if (levelNow() !== lastLvl) applyVis(); if (measOn && mA) updatePv(pick(new THREE.Vector2(0, 0))); }
   else {
     if (tw) { tw.k = Math.min(1, tw.k + dt / .7); const e = 1 - (1 - tw.k) ** 3; controls.target.lerpVectors(tw.t0, tw.t1, e); camera.position.lerpVectors(tw.p0, tw.p1, e); if (tw.k >= 1) tw = null; }
     controls.update();
